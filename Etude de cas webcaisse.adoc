@@ -1,0 +1,175 @@
+= Étude de Cas : WebCaisse
+:toc: left
+:source-highlighter: highlightjs
+:sectnums:
+
+== Mission 1 : Gestion de la Base de Données et Sécurité
+
+=== 1.1 Schéma Relationnel
+* **Client** (#idClient, raisonSociale, adresse, cp, ville, courriel, tel, mdp)
+* **PointDeVente** (#idPDV, nomPDV, adresse, cp, ville, #idClient, #idFormule, #idProg)
+* **Formule** (#idFormule, libelleFormule)
+* **ProgrammeFidelite** (#idProg, nomProg)
+* **Langue** (#idLangue, libelleLangue)
+* **LanguePDV** (#idPDV, #idLangue)
+
+=== 1.2 Sécurité des mots de passe
+L'envoi d'un mot de passe (MDP) en clair par mail constitue une **faille de confidentialité (DICP)** et une **non-conformité RGPD**.
+
+.Solution préconisée :
+1. Envoi d'un mail contenant un **lien avec un token unique temporaire**.
+2. Saisie du nouveau MDP par le client sur une page sécurisée (**HTTPS**).
+3. Stockage du **MDP haché** en base de données.
+
+=== 1.3 Analyse de la structure actuelle
+La structure actuelle ne permet pas de conserver d'historique car il manque les colonnes temporelles (dates).
+
+=== 1.4 Évolution du schéma
+* **FormuleSouscrite** (idPointDeVente, idFormule, dateDebut, dateFin)
+
+=== 1.5 Automatisation de l'audit (Trigger)
+[source,sql]
+----
+CREATE TRIGGER trigger
+AFTER UPDATE ON FormuleSouscrite
+FOR EACH ROW
+BEGIN
+    IF OLD.idFormule <> NEW.idFormule THEN
+        INSERT INTO AuditFormule (idPDV, ancienneFormule, nouvelleFormule, dateModif)
+        VALUES (OLD.idPointDeVente, OLD.idFormule, NEW.idFormule, NOW());
+    END IF;
+END;
+----
+
+
+== Mission 2 : Exploitation des données et Tests
+
+=== 2.1 Requêtes SQL
+a) Clients ayant effectué une vente en 2017 :
+[source,sql]
+----
+SELECT nom, prenom, mail
+FROM Conso
+JOIN Vente ON Conso.id = Vente.idConso
+WHERE YEAR(dateVente) = 2017;
+----
+
+
+b) Nombre de consommateurs fidèles entre 18 et 30 ans :
+[source,sql]
+----
+SELECT COUNT(*)
+FROM ConsoFidele
+WHERE TIMESTAMPDIFF(YEAR, dateNaiss, CURDATE()) BETWEEN 18 AND 30;
+----
+
+
+c) Total des ventes par consommateur :
+[source,sql]
+----
+SELECT nom, prenom, SUM(montantVente) AS totalVentes
+FROM Conso
+JOIN Vente ON Conso.id = Vente.idConso
+GROUP BY Conso.id, nom, prenom;
+----
+
+
+=== 2.2 Risque de sécurité
+Le risque identifié est l'**Injection SQL**.
+
+=== 2.3 Sécurisation de la requête (Java)
+[source,java]
+----
+String requete = "SELECT c.nom, c.prenom, c.tel, c.mail "
+               + "FROM Conso c JOIN Vente v ON c.id = v.idConso "
+               + "WHERE c.id NOT IN (SELECT id FROM ConsoFidele) "
+               + "AND v.dateVente BETWEEN ? AND ? "
+               + "GROUP BY c.id, c.nom, c.prenom, c.tel, c.mail "
+               + "HAVING COUNT(v.id) > ?";
+
+PreparedStatement pstmt = dbConnect.prepareStatement(requete);
+pstmt.setDate(1, java.sql.Date.valueOf(dateDeb));
+pstmt.setDate(2, java.sql.Date.valueOf(dateFin));
+pstmt.setInt(3, seuilVentes);
+
+ResultSet res = pstmt.executeQuery();
+----
+
+
+=== 2.4 Tests Unitaires (JUnit)
+[source,java]
+----
+class TestPointsFidelite extends TestCase {
+    // Tests pour les tampons, montants et initialisation
+    // ... (Logique de test implémentée dans le fichier source)
+}
+----
+
+
+== Mission 3 : Développement Applicatif
+
+=== 3.1 Documentation Javadoc
+[source,java]
+----
+/** * Calcule la proportion des ventes réalisées par des clients fidèles.
+ * @param lesVentesDuJour La liste des ventes à analyser.
+ * @return Le pourcentage (double) des ventes faites par les clients fidèles.
+ */
+----
+
+
+=== 3.2 Méthode getNbVentes
+[source,java]
+----
+public int getNbVentes() {
+    return this.lesVentes.size();
+}
+----
+
+
+=== 3.3 Constructeur VenteEcommerce
+[source,java]
+----
+public VenteEcommerce(Date uneDateVente, Conso unConso, double unMontant, String adresseLivraison, String optionLivraison) {
+    super(uneDateVente, unConso, unMontant);
+    this.adresseLivraison = adresseLivraison;
+    this.optionLivraison = optionLivraison;
+}
+----
+
+
+=== 3.4 Utilisation d'instanceof
+[source,java]
+----
+for (Vente v : cf.getVentes()) {
+    if (v instanceof VenteEcommerce) {
+        totalEcom += v.getMontantVente();
+    } else if (v instanceof VenteMagasin) {
+        totalMag += v.getMontantVente();
+    }
+}
+----
+
+
+=== 3.5 Gestion de la division par zéro
+[source,java]
+----
+if (totalEcom == 0) {
+    return -1;
+}
+return totalMag / totalEcom;
+----
+
+
+== Question Finale (Synthèse)
+
+. **Norme NF525** : Oblige à l'inaltérabilité et la sécurisation des données d'encaissement. Toute modification est interdite sans traçabilité.
+. **E-mail en clair** : Risque d'interception et d'usurpation d'identité, violant la confidentialité du RGPD.
+. **Structure sans dates** : Empêche le calcul de la durée d'activation d'une formule et donc la facturation mensuelle.
+. **Utilité du Trigger** : Garantit une traçabilité automatique indépendante du code applicatif, limitant la fraude.
+. **WHERE vs HAVING** : `WHERE` filtre avant regroupement, `HAVING` filtre après regroupement (sur des agrégats comme `COUNT`).
+. **Risque de Concaténation** : Permet l'exécution de commandes pirates en injectant du code SQL malveillant dans les entrées.
+. **PreparedStatement** : Sépare les données du code SQL, assure l'échappement automatique et améliore les performances.
+. **Instanceof** : Permet l'identification dynamique mais est une mauvaise pratique en POO ; le polymorphisme est préférable.
+. **Division par zéro** : Provoque un crash si un client n'a aucun achat en ligne.
+. **Main & Launcher** : `Main` initialise l'interface, `Launcher` est le point d'entrée qui l'appelle.
