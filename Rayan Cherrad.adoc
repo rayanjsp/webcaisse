@@ -1,0 +1,135 @@
+= Correction Personnalisée - TP Étude de Cas WebCaisse
+:author: Correction pour M. Cherrad
+:toc: left
+:toc-title: Sommaire
+:icons: font
+
+Bonjour M. Cherrad.
+
+Le travail fourni sur l'étude de cas et les questions de synthèse est factuellement correct sur les points traités, mais plusieurs éléments de code sont manquants dans le document (tests unitaires, question 3.6).
+
+L'ensemble de ce travail écrit devra impérativement faire l'objet d'une validation orale avec M. Robert. Cette étape est stricte et nécessaire pour s'assurer de votre maîtrise réelle des concepts et vérifier les parties manquantes ou incomplètes.
+
+Voici le détail de la correction.
+
+
+== Mission 1 : Souscription en ligne et Sécurité
+
+=== Question 1.1 — Proposition de structure de base de données
+**Votre proposition :** Schéma relationnel textuel avec `Client`, `PointDeVente`, `Formule`, `ProgrammeFidelite`, `Langue` et `LanguePDV`.
+
+[WARNING]
+.Remarque - Modélisation incomplète
+====
+Votre schéma relationnel omet une entité requise par l'énoncé : la table `Module` (et sa table de liaison `Composer` avec `Formule`). Par conséquent, l'activation des langues que vous avez modélisée par `LanguePDV` est incomplète, car elle devrait se faire par module.
+====
+
+=== Question 1.2 — Faille de l'envoi de mot de passe
+**Votre réponse :** Identification de la faille de confidentialité (DICP) et non-conformité RGPD. Proposition d'un lien avec token unique, HTTPS et mot de passe haché.
+
+[NOTE]
+.Évaluation - Validé
+====
+L'analyse des risques est exacte et le processus de remédiation est conforme aux standards de sécurité.
+====
+
+=== Questions 1.3 et 1.4 — Historisation des formules
+**Votre réponse :** Constat de l'absence de colonnes temporelles. Ajout de `dateDebut` et `dateFin` dans la table `FormuleSouscrite`.
+
+[NOTE]
+.Évaluation - Conforme
+====
+Le problème est identifié et la solution temporelle proposée permet d'assurer l'historique nécessaire à la facturation.
+====
+
+=== Question 1.5 — Trigger SQL
+**Votre réponse :** Déclencheur sur `FormuleSouscrite` avec la condition `IF OLD.idFormule <> NEW.idFormule`.
+
+[NOTE]
+.Évaluation - Validé
+====
+La table ciblée est correcte et la condition logique permet d'éviter les insertions superflues dans la table d'audit.
+====
+
+== Mission 2 : Exploitation des données et Sécurité
+
+=== Question 2.1 — Requêtes SQL
+**Vos requêtes :**
+
+[WARNING]
+.Remarque - Erreurs et omissions
+====
+* **Requête a :** Il manque le mot-clé `DISTINCT` pour éviter d'afficher plusieurs fois un même client s'il a effectué plusieurs achats en 2017.
+* **Requête b :** Correcte. L'utilisation de `TIMESTAMPDIFF` est appropriée.
+* **Requête c :** Incomplète. La consigne exigeait l'affichage de l'adresse de courriel. Le champ `mail` est absent du `SELECT` et du `GROUP BY`.
+====
+
+=== Questions 2.2 et 2.3 — Faille de sécurité (OWASP) et PreparedStatement
+**Votre réponse :** Identification de l'injection SQL. Utilisation de `PreparedStatement` avec `java.sql.Date.valueOf()`.
+
+[NOTE]
+.Évaluation - Validé pour la partie requête, KO signature
+====
+La vulnérabilité est correctement identifiée. L'implémentation Java est rigoureuse et la conversion des dates est exacte. Il manque cependant la modification de la signature de la méthode, qui doit rendre 3 paramèrtes (date de debut, date de fin et seuil)
+====
+
+=== Questions 2.4 et 2.5 — Tests unitaires (JUnit)
+**Votre réponse :** Seule la structure de la classe est présente avec le commentaire `// (Logique de test implémentée dans le fichier source)`.
+
+[WARNING]
+.Erreur - Code absent
+====
+Le code des tests unitaires n'étant pas fourni dans le document, il ne peut être évalué ici. Vous devrez obligatoirement le présenter et le justifier oralement.
+====
+
+== Mission 3 : Statistiques de ventes (POO)
+
+=== Questions 3.1 à 3.3 — Javadoc, Méthodes et Constructeur
+**Votre réponse :** Javadoc présente, méthode `size()` et appel à `super()`.
+
+[NOTE]
+.Évaluation - Validé
+====
+Le code répond aux consignes. Les mécanismes d'encapsulation et d'héritage sont correctement appliqués.
+====
+
+=== Questions 3.4 et 3.5 — Polymorphisme et Robustesse
+**Votre réponse :** Utilisation de `instanceof` et sécurisation de la division par zéro (`if (totalEcom == 0) return -1;`).
+
+[NOTE]
+.Évaluation - Conforme
+====
+Le calcul de comparaison est correct et l'exception mathématique est bien anticipée.
+====
+
+=== Question 3.6 — Filtrage des ventes
+[WARNING]
+.Erreur - Travail non rendu
+====
+La réponse à cette question est totalement absente du document.
+====
+
+
+== Partie 3 : Questions de synthèse (Java, SQL et Sécurité)
+
+**Vos réponses :** Les 10 points de synthèse sont traités de manière concise (NF525, OWASP, WHERE/HAVING, division par zéro, etc.).
+
+[NOTE]
+.Évaluation - Satisfaisant
+====
+Les réponses fournies sont très synthétiques mais factuellement exactes. Les définitions sont correctes.
+====
+
+== Conclusion
+
+Note estimée : *15 / 20*
+
+Le travail rendu est techniquement correct sur la majorité des points, mais les omissions (tests unitaires non inclus, question 3.6 absente, oublis en SQL) pénalisent le résultat final.
+
+Vous pouvez en faire davantage. Si vous manquez de temps, aidez vous des IA et prenez ensuite du temps pour maitriser les réponses.
+
+Pour améliorer vos évaluations, vous devez :
+
+- Contacter M. Robert pour l'entretien oral obligatoire sur les questions.
+- Faire tout: l'étude de cas, questions de synthèse, prototype
+- Finaliser les prototypes et me les présenter (ou effectuer des copies d'écran)
